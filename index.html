@@ -101,17 +101,26 @@
             margin-bottom: 16px;
             font-size: 13px;
         }
+        .key-status {
+            font-size: 12px;
+            color: #2e7d32;
+            margin-bottom: 12px;
+            display: none;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body>
 
     <h2>🍳 Що в холодильнику?</h2>
 
+    <div class="key-status" id="keyStatus" onclick="showKeyBox()">✅ API-ключ збережено (натисніть, щоб змінити)</div>
+
     <div class="api-setup" id="apiBox">
-        <div style="margin-bottom: 6px;">🔑 Вставте ваш Gemini API Key (збережеться в телефоні):</div>
+        <div style="margin-bottom: 6px;">🔑 Вставте ваш Gemini API Key:</div>
         <div class="input-group" style="margin-bottom: 0;">
-            <input type="password" id="apiKeyInput" placeholder="AIzaSy...">
-            <button class="add-btn" onclick="saveKey()" style="font-size: 14px;">OK</button>
+            <input type="text" id="apiKeyInput" placeholder="AIzaSy...">
+            <button type="button" class="add-btn" onclick="saveKey()" style="font-size: 14px;">OK</button>
         </div>
     </div>
 
@@ -132,38 +141,47 @@
     <div class="section-title">Додати свій продукт:</div>
     <div class="input-group">
         <input type="text" id="customProduct" placeholder="Наприклад: кабачок, тунець..." onkeypress="if(event.key==='Enter') addCustom()">
-        <button class="add-btn" onclick="addCustom()">+</button>
+        <button type="button" class="add-btn" onclick="addCustom()">+</button>
     </div>
 
     <div class="section-title">Обрані продукти (<span id="count">0</span>):</div>
     <div class="selected-list" id="selectedList"></div>
 
-    <button class="main-btn" id="generateBtn" onclick="getRecipes()">✨ Придумати рецепти</button>
+    <button type="button" class="main-btn" id="generateBtn" onclick="getRecipes()">✨ Придумати рецепти</button>
 
     <div class="result-box" id="resultBox"></div>
 
     <script>
-        const tg = window.Telegram.WebApp;
-        tg.expand();
+        if (window.Telegram && window.Telegram.WebApp) {
+            window.Telegram.WebApp.expand();
+        }
 
         let selectedProducts = [];
 
-        // Перевірка збереженого API ключа
-        window.onload = () => {
+        function checkKey() {
             const savedKey = localStorage.getItem('gemini_api_key');
             if (savedKey) {
                 document.getElementById('apiKeyInput').value = savedKey;
                 document.getElementById('apiBox').style.display = 'none';
+                document.getElementById('keyStatus').style.display = 'block';
             }
-        };
+        }
+        checkKey();
+
+        function showKeyBox() {
+            document.getElementById('apiBox').style.display = 'block';
+            document.getElementById('keyStatus').style.display = 'none';
+        }
 
         function saveKey() {
             const key = document.getElementById('apiKeyInput').value.trim();
-            if (key) {
-                localStorage.setItem('gemini_api_key', key);
-                document.getElementById('apiBox').style.display = 'none';
-                tg.showAlert('Ключ збережено!');
+            if (!key) {
+                alert('Спочатку вставте ключ у поле!');
+                return;
             }
+            localStorage.setItem('gemini_api_key', key);
+            document.getElementById('apiBox').style.display = 'none';
+            document.getElementById('keyStatus').style.display = 'block';
         }
 
         function toggleProduct(el, name) {
@@ -203,10 +221,15 @@
         }
 
         async function getRecipes() {
+            const inputKey = document.getElementById('apiKeyInput').value.trim();
+            if (inputKey) {
+                localStorage.setItem('gemini_api_key', inputKey);
+            }
             const apiKey = localStorage.getItem('gemini_api_key');
+
             if (!apiKey) {
-                document.getElementById('apiBox').style.display = 'block';
-                alert('Будь ласка, введіть ваш Gemini API Key!');
+                showKeyBox();
+                alert('Будь ласка, вставте ваш Gemini API Key!');
                 return;
             }
             if (selectedProducts.length === 0) {
@@ -226,20 +249,3 @@
             try {
                 const response = await fetch(`https://googleapis.com{apiKey}`, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [{ parts: [{ text: prompt }] }]
-                    })
-                });
-                const data = await response.json();
-                if (data.candidates && data.candidates[0].content) {
-                    resultBox.innerText = data.candidates[0].content.parts[0].text;
-                } else {
-                    resultBox.innerText = 'Помилка від ШІ. Перевірте правильність API-ключа.';
-                    document.getElementById('apiBox').style.display = 'block';
-                }
-            } catch (e) {
-                resultBox.innerText = 'Помилка з’єднання з сервером.';
-            } finally {
-                btn.disabled = false;
-                btn.innerText = '✨ Придумати рецепти';
