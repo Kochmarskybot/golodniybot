@@ -1,245 +1,73 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Шеф-помічник ШІ</title>
-    <style>
-        body {
-            font-family: sans-serif;
-            background-color: #ffffff;
-            color: #222222;
-            margin: 0;
-            padding: 16px;
-        }
-        h2 { margin-top: 0; font-size: 20px; }
-        .section-title { font-size: 14px; color: #666666; margin-bottom: 8px; font-weight: bold; }
-        .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-        .chip {
-            background-color: #f0f0f0;
-            color: #222222;
-            padding: 8px 14px;
-            border-radius: 20px;
-            font-size: 14px;
-            cursor: pointer;
-            user-select: none;
-        }
-        .chip.active {
-            background-color: #2481cc;
-            color: #ffffff;
-        }
-        .input-group { display: flex; gap: 8px; margin-bottom: 16px; }
-        input {
-            flex: 1;
-            padding: 10px;
-            border-radius: 10px;
-            border: 1px solid #cccccc;
-            font-size: 15px;
-        }
-        button {
-            background: #2481cc;
-            color: #ffffff;
-            border: none;
-            border-radius: 10px;
-            padding: 10px 16px;
-            font-size: 15px;
-            cursor: pointer;
-        }
-        .selected-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; min-height: 28px; }
-        .selected-tag {
-            background: #e1f5fe;
-            color: #0277bd;
-            padding: 6px 12px;
-            border-radius: 14px;
-            font-size: 14px;
-        }
-        .main-btn { width: 100%; padding: 14px; font-size: 16px; font-weight: bold; }
-        .result-box {
-            margin-top: 20px;
-            padding: 14px;
-            background: #f4f4f5;
-            border-radius: 12px;
-            font-size: 15px;
-            line-height: 1.5;
-            white-space: pre-wrap;
-            display: none;
-        }
-        .api-setup {
-            background: #f4f4f5;
-            padding: 12px;
-            border-radius: 12px;
-            margin-bottom: 16px;
-            font-size: 13px;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Шеф ШІ</title>
+<style>
+body{font-family:sans-serif;padding:16px;max-width:500px;margin:auto;background:#fff;color:#222}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{background:#eee;padding:8px 14px;border-radius:20px;cursor:pointer;user-select:none}
+.chip.active{background:#2481cc;color:#fff}
+.row{display:flex;gap:8px;margin:12px 0}
+input{flex:1;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px}
+button{background:#2481cc;color:#fff;border:none;padding:10px 16px;border-radius:8px;font-size:15px;cursor:pointer}
+.main{width:100%;padding:14px;font-weight:bold;margin-top:10px}
+#res{margin-top:16px;padding:12px;background:#f4f4f5;border-radius:10px;white-space:pre-wrap;display:none}
+</style>
 </head>
 <body>
-
-    <h2>🍳 Що в холодильнику?</h2>
-
-    <div id="statusMsg" style="color: green; font-size: 13px; margin-bottom: 10px; display: none;">✅ Ключ збережено!</div>
-
-    <div class="api-setup" id="apiBox">
-        <div style="margin-bottom: 6px;">🔑 Вставте ваш Gemini API Key:</div>
-        <div class="input-group" style="margin-bottom: 0;">
-            <input type="text" id="apiKeyInput" placeholder="AIzaSy...">
-            <button type="button" id="saveKeyBtn">OK</button>
-        </div>
-    </div>
-
-    <div class="section-title">Швидкий вибір:</div>
-    <div class="chips" id="quickChips">
-        <div class="chip" data-name="Курка">🍗 Курка</div>
-        <div class="chip" data-name="Яйця">🥚 Яйця</div>
-        <div class="chip" data-name="Картопля">🥔 Картопля</div>
-        <div class="chip" data-name="Сир">🧀 Сир</div>
-        <div class="chip" data-name="Помідори">🍅 Помідори</div>
-        <div class="chip" data-name="Макарони">🍝 Макарони</div>
-        <div class="chip" data-name="Рис">🍚 Рис</div>
-        <div class="chip" data-name="Фарш">🥩 Фарш</div>
-        <div class="chip" data-name="Гриби">🍄 Гриби</div>
-        <div class="chip" data-name="Цибуля">🧅 Цибуля</div>
-    </div>
-
-    <div class="section-title">Додати свій продукт:</div>
-    <div class="input-group">
-        <input type="text" id="customProduct" placeholder="Наприклад: кабачок, тунець...">
-        <button type="button" id="addCustomBtn">+</button>
-    </div>
-
-    <div class="section-title">Обрані продукти (<span id="count">0</span>):</div>
-    <div class="selected-list" id="selectedList"></div>
-
-    <button type="button" class="main-btn" id="generateBtn">✨ Придумати рецепти</button>
-
-    <div class="result-box" id="resultBox"></div>
-
-    <script>
-        var selectedProducts = [];
-
-        // Завантаження збереженого ключа
-        try {
-            var savedKey = localStorage.getItem('gemini_api_key');
-            if (savedKey) {
-                document.getElementById('apiKeyInput').value = savedKey;
-                document.getElementById('apiBox').style.display = 'none';
-                document.getElementById('statusMsg').style.display = 'block';
-            }
-        } catch (e) {}
-
-        // Кнопка ОК
-        document.getElementById('saveKeyBtn').addEventListener('click', function() {
-            var key = document.getElementById('apiKeyInput').value.trim();
-            if (!key) {
-                document.getElementById('resultBox').style.display = 'block';
-                document.getElementById('resultBox').innerText = '⚠️ Спочатку вставте ключ у поле!';
-                return;
-            }
-            try { localStorage.setItem('gemini_api_key', key); } catch (e) {}
-            document.getElementById('apiBox').style.display = 'none';
-            document.getElementById('statusMsg').style.display = 'block';
-            document.getElementById('resultBox').style.display = 'none';
-        });
-
-        // Клік по швидких продуктах
-        var chips = document.querySelectorAll('.chip');
-        for (var i = 0; i < chips.length; i++) {
-            chips[i].addEventListener('click', function() {
-                var name = this.getAttribute('data-name');
-                if (this.classList.contains('active')) {
-                    this.classList.remove('active');
-                    selectedProducts = selectedProducts.filter(function(p) { return p !== name; });
-                } else {
-                    this.classList.add('active');
-                    if (selectedProducts.indexOf(name) === -1) {
-                        selectedProducts.push(name);
-                    }
-                }
-                renderSelected();
-            });
-        }
-
-        // Додавання свого продукту
-        document.getElementById('addCustomBtn').addEventListener('click', function() {
-            var input = document.getElementById('customProduct');
-            var val = input.value.trim();
-            if (val && selectedProducts.indexOf(val) === -1) {
-                selectedProducts.push(val);
-                renderSelected();
-            }
-            input.value = '';
-        });
-
-        function renderSelected() {
-            var list = document.getElementById('selectedList');
-            document.getElementById('count').innerText = selectedProducts.length;
-            list.innerHTML = '';
-            for (var i = 0; i < selectedProducts.length; i++) {
-                var tag = document.createElement('div');
-                tag.className = 'selected-tag';
-                tag.innerText = selectedProducts[i] + ' ×';
-                tag.setAttribute('data-val', selectedProducts[i]);
-                tag.addEventListener('click', function() {
-                    var rem = this.getAttribute('data-val');
-                    selectedProducts = selectedProducts.filter(function(p) { return p !== rem; });
-                    var allChips = document.querySelectorAll('.chip');
-                    for (var j = 0; j < allChips.length; j++) {
-                        if (allChips[j].getAttribute('data-name') === rem) {
-                            allChips[j].classList.remove('active');
-                        }
-                    }
-                    renderSelected();
-                });
-                list.appendChild(tag);
-            }
-        }
-
-        // Генерація рецептів
-        document.getElementById('generateBtn').addEventListener('click', function() {
-            var resultBox = document.getElementById('resultBox');
-            var apiKey = document.getElementById('apiKeyInput').value.trim();
-            if (!apiKey) {
-                try { apiKey = localStorage.getItem('gemini_api_key'); } catch (e) {}
-            }
-
-            if (!apiKey) {
-                resultBox.style.display = 'block';
-                resultBox.innerText = '⚠️ Вставте ваш Gemini API Key у верхнє поле!';
-                return;
-            }
-            if (selectedProducts.length === 0) {
-                resultBox.style.display = 'block';
-                resultBox.innerText = '⚠️ Оберіть хоча б один продукт!';
-                return;
-            }
-
-            var btn = document.getElementById('generateBtn');
-            btn.disabled = true;
-            btn.innerText = '⏳ Шеф думає...';
-            resultBox.style.display = 'block';
-            resultBox.innerText = 'Підбираю найкращі страви...';
-
-            var prompt = 'У мене є такі продукти: ' + selectedProducts.join(', ') + '. Запропонуй 3 смачні та прості страви, які можна з цього приготувати. Вкажи назву, час приготування та короткий покроковий рецепт українською мовою.';
-
-            fetch('https://googleapis.com' + apiKey, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }]
-                })
-            })
-            .then(function(res) { return res.json(); })
-            .then(function(data) {
-                if (data.candidates && data.candidates[0] && data.candidates[0].content) {
-                    resultBox.innerText = data.candidates[0].content.parts[0].text;
-                } else if (data.error) {
-                    resultBox.innerText = 'Помилка від Google API: ' + data.error.message;
-                } else {
-                    resultBox.innerText = 'Невідома відповідь: ' + JSON.stringify(data);
-                }
-            })
-            .catch(function(err) {
-                resultBox.innerText = 'Помилка запиту: ' + err.message;
-            })
-            .finally(function() {
-                btn.disabled = false;
+<h2>🍳 Що в холодильнику?</h2>
+<div class="row" id="keyRow">
+<input type="text" id="key" placeholder="Вставте Gemini API Key (AIzaSy...)">
+<button onclick="document.getElementById('keyRow').style.display='none'">OK</button>
+</div>
+<div><b>Оберіть продукти:</b></div>
+<div class="chips" id="chips">
+<div class="chip" onclick="this.classList.toggle('active')">🍗 Курка</div>
+<div class="chip" onclick="this.classList.toggle('active')">🥚 Яйця</div>
+<div class="chip" onclick="this.classList.toggle('active')">🥔 Картопля</div>
+<div class="chip" onclick="this.classList.toggle('active')">🧀 Сир</div>
+<div class="chip" onclick="this.classList.toggle('active')">🍅 Помідори</div>
+<div class="chip" onclick="this.classList.toggle('active')">🍝 Макарони</div>
+<div class="chip" onclick="this.classList.toggle('active')">🍚 Рис</div>
+<div class="chip" onclick="this.classList.toggle('active')">🥩 Фарш</div>
+</div>
+<div class="row">
+<input type="text" id="custom" placeholder="Свій продукт (напр. гриби, тунець)">
+<button onclick="addCustom()">+</button>
+</div>
+<button class="main" id="btn" onclick="run()">✨ Придумати рецепти</button>
+<div id="res"></div>
+<script>
+function addCustom(){
+var inp=document.getElementById('custom');
+if(!inp.value.trim())return;
+var d=document.createElement('div');
+d.className='chip active';
+d.innerText=inp.value.trim();
+d.onclick=function(){this.classList.toggle('active')};
+document.getElementById('chips').appendChild(d);
+inp.value='';
+}
+function run(){
+var k=document.getElementById('key').value.trim();
+var res=document.getElementById('res');
+var act=document.querySelectorAll('.chip.active');
+var list=[];
+for(var i=0;i<act.length;i++)list.push(act[i].innerText);
+if(!k){res.style.display='block';res.innerText='⚠️ Вставте API-ключ у верхнє поле!';return}
+if(!list.length){res.style.display='block';res.innerText='⚠️ Оберіть хоча б один продукт!';return}
+var btn=document.getElementById('btn');
+btn.disabled=true;btn.innerText='⏳ Шеф думає...';
+res.style.display='block';res.innerText='Генерую рецепти...';
+fetch('https://googleapis.com,{
+method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({contents:[{parts:[{text:'Продукти: '+list.join(', ')+'. Напиши 3 прості страви з покроковим рецептом українською мовою.'}]}]})
+}).then(r=>r.json()).then(d=>{
+res.innerText=d.candidates?d.candidates[0].content.parts[0].text:(d.error?d.error.message:'Помилка');
+}).catch(e=>{res.innerText='Помилка: '+e.message}).finally(()=>{btn.disabled=false;btn.innerText='✨ Придумати рецепти'});
+}
+</script>
+</body>
+</html>
