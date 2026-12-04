@@ -14,18 +14,10 @@ input{flex:1;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px
 button{background:#2481cc;color:#fff;border:none;padding:10px 16px;border-radius:8px;font-size:15px;cursor:pointer}
 .main{width:100%;padding:14px;font-weight:bold;margin-top:10px}
 #res{margin-top:16px;padding:14px;background:#f4f4f5;border-radius:10px;white-space:pre-wrap;display:none;line-height:1.5}
-.key-saved{font-size:13px;color:green;margin-bottom:10px;cursor:pointer;display:none}
 </style>
 </head>
 <body>
 <h2>🍳 Що в холодильнику?</h2>
-
-<div class="key-saved" id="savedBadge" onclick="editKey()">✅ API-ключ збережено (натисніть, щоб змінити)</div>
-<div class="row" id="keyRow">
-<input type="text" id="key" placeholder="Вставте Gemini API Key">
-<button onclick="saveKey()">OK</button>
-</div>
-
 <div><b>Оберіть продукти:</b></div>
 <div class="chips" id="chips">
 <div class="chip" onclick="this.classList.toggle('active')">🍗 Курка</div>
@@ -37,37 +29,15 @@ button{background:#2481cc;color:#fff;border:none;padding:10px 16px;border-radius
 <div class="chip" onclick="this.classList.toggle('active')">🍚 Рис</div>
 <div class="chip" onclick="this.classList.toggle('active')">🥩 Фарш</div>
 </div>
-
 <div class="row">
 <input type="text" id="custom" placeholder="Свій продукт (напр. гриби, тунець)">
 <button onclick="addCustom()">+</button>
 </div>
-
 <button class="main" id="btn" onclick="run()">✨ Придумати рецепти</button>
 <div id="res"></div>
 
 <script>
-try {
-  var k = localStorage.getItem('g_key');
-  if (k) {
-    document.getElementById('key').value = k;
-    document.getElementById('keyRow').style.display = 'none';
-    document.getElementById('savedBadge').style.display = 'block';
-  }
-} catch(e) {}
-
-function saveKey() {
-  var val = document.getElementById('key').value.replace(/\s+/g, '');
-  if (!val) { alert('Вставте ключ у поле!'); return; }
-  try { localStorage.setItem('g_key', val); } catch(e) {}
-  document.getElementById('keyRow').style.display = 'none';
-  document.getElementById('savedBadge').style.display = 'block';
-}
-
-function editKey() {
-  document.getElementById('keyRow').style.display = 'flex';
-  document.getElementById('savedBadge').style.display = 'none';
-}
+var WORKER_URL = "https://chef-api.oleg-kochmarsky.workers.dev/";
 
 function addCustom() {
   var inp = document.getElementById('custom');
@@ -82,14 +52,6 @@ function addCustom() {
 
 function run() {
   var res = document.getElementById('res');
-  var k = document.getElementById('key').value.replace(/\s+/g, '');
-  if (!k) { try { k = (localStorage.getItem('g_key') || '').replace(/\s+/g, ''); } catch(e) {} }
-  if (!k) {
-    editKey();
-    res.style.display = 'block';
-    res.innerText = '⚠️ Спочатку вставте Gemini API Key у поле зверху!';
-    return;
-  }
   var act = document.querySelectorAll('.chip.active');
   var list = [];
   for (var i = 0; i < act.length; i++) list.push(act[i].innerText);
@@ -104,25 +66,19 @@ function run() {
   res.style.display = 'block';
   res.innerText = 'Генерую 3 рецепти з продуктів: ' + list.join(', ') + '...';
 
-  fetch('https://googleapis.com', {
+  fetch(WORKER_URL, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': k
-    },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: 'У мене є: ' + list.join(', ') + '. Напиши 3 прості та смачні страви з покроковим рецептом українською мовою.' }] }]
-    })
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ products: list.join(', ') })
   })
   .then(function(r) { return r.json(); })
   .then(function(d) {
     if (d.candidates && d.candidates[0] && d.candidates[0].content) {
       res.innerText = d.candidates[0].content.parts[0].text;
     } else if (d.error) {
-      res.innerText = '❌ Помилка Google API: ' + d.error.message;
-      editKey();
+      res.innerText = '❌ Помилка: ' + d.error.message;
     } else {
-      res.innerText = '❌ Відповідь сервера: ' + JSON.stringify(d);
+      res.innerText = '❌ Відповідь: ' + JSON.stringify(d);
     }
   })
   .catch(function(e) {
