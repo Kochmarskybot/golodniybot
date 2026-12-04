@@ -13,15 +13,19 @@ body{font-family:sans-serif;padding:16px;max-width:500px;margin:auto;background:
 input{flex:1;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px}
 button{background:#2481cc;color:#fff;border:none;padding:10px 16px;border-radius:8px;font-size:15px;cursor:pointer}
 .main{width:100%;padding:14px;font-weight:bold;margin-top:10px}
-#res{margin-top:16px;padding:12px;background:#f4f4f5;border-radius:10px;white-space:pre-wrap;display:none}
+#res{margin-top:16px;padding:14px;background:#f4f4f5;border-radius:10px;white-space:pre-wrap;display:none;line-height:1.5}
+.key-saved{font-size:13px;color:green;margin-bottom:10px;cursor:pointer;display:none}
 </style>
 </head>
 <body>
 <h2>🍳 Що в холодильнику?</h2>
+
+<div class="key-saved" id="savedBadge" onclick="editKey()">✅ API-ключ збережено (натисніть, щоб змінити)</div>
 <div class="row" id="keyRow">
 <input type="text" id="key" placeholder="Вставте Gemini API Key (AIzaSy...)">
-<button onclick="document.getElementById('keyRow').style.display='none'">OK</button>
+<button onclick="saveKey()">OK</button>
 </div>
+
 <div><b>Оберіть продукти:</b></div>
 <div class="chips" id="chips">
 <div class="chip" onclick="this.classList.toggle('active')">🍗 Курка</div>
@@ -33,40 +37,98 @@ button{background:#2481cc;color:#fff;border:none;padding:10px 16px;border-radius
 <div class="chip" onclick="this.classList.toggle('active')">🍚 Рис</div>
 <div class="chip" onclick="this.classList.toggle('active')">🥩 Фарш</div>
 </div>
+
 <div class="row">
 <input type="text" id="custom" placeholder="Свій продукт (напр. гриби, тунець)">
 <button onclick="addCustom()">+</button>
 </div>
+
 <button class="main" id="btn" onclick="run()">✨ Придумати рецепти</button>
 <div id="res"></div>
+
 <script>
-function addCustom(){
-var inp=document.getElementById('custom');
-if(!inp.value.trim())return;
-var d=document.createElement('div');
-d.className='chip active';
-d.innerText=inp.value.trim();
-d.onclick=function(){this.classList.toggle('active')};
-document.getElementById('chips').appendChild(d);
-inp.value='';
+try {
+  var k = localStorage.getItem('g_key');
+  if (k) {
+    document.getElementById('key').value = k;
+    document.getElementById('keyRow').style.display = 'none';
+    document.getElementById('savedBadge').style.display = 'block';
+  }
+} catch(e) {}
+
+function saveKey() {
+  var val = document.getElementById('key').value.trim();
+  if (!val) { alert('Вставте ключ у поле!'); return; }
+  try { localStorage.setItem('g_key', val); } catch(e) {}
+  document.getElementById('keyRow').style.display = 'none';
+  document.getElementById('savedBadge').style.display = 'block';
 }
-function run(){
-var k=document.getElementById('key').value.trim();
-var res=document.getElementById('res');
-var act=document.querySelectorAll('.chip.active');
-var list=[];
-for(var i=0;i<act.length;i++)list.push(act[i].innerText);
-if(!k){res.style.display='block';res.innerText='⚠️ Вставте API-ключ у верхнє поле!';return}
-if(!list.length){res.style.display='block';res.innerText='⚠️ Оберіть хоча б один продукт!';return}
-var btn=document.getElementById('btn');
-btn.disabled=true;btn.innerText='⏳ Шеф думає...';
-res.style.display='block';res.innerText='Генерую рецепти...';
-fetch('https://googleapis.com,{
-method:'POST',headers:{'Content-Type':'application/json'},
-body:JSON.stringify({contents:[{parts:[{text:'Продукти: '+list.join(', ')+'. Напиши 3 прості страви з покроковим рецептом українською мовою.'}]}]})
-}).then(r=>r.json()).then(d=>{
-res.innerText=d.candidates?d.candidates[0].content.parts[0].text:(d.error?d.error.message:'Помилка');
-}).catch(e=>{res.innerText='Помилка: '+e.message}).finally(()=>{btn.disabled=false;btn.innerText='✨ Придумати рецепти'});
+
+function editKey() {
+  document.getElementById('keyRow').style.display = 'flex';
+  document.getElementById('savedBadge').style.display = 'none';
+}
+
+function addCustom() {
+  var inp = document.getElementById('custom');
+  if (!inp.value.trim()) return;
+  var d = document.createElement('div');
+  d.className = 'chip active';
+  d.innerText = inp.value.trim();
+  d.onclick = function() { this.classList.toggle('active'); };
+  document.getElementById('chips').appendChild(d);
+  inp.value = '';
+}
+
+function run() {
+  var res = document.getElementById('res');
+  var k = document.getElementById('key').value.trim();
+  if (!k) { try { k = localStorage.getItem('g_key') || ''; } catch(e) {} }
+  if (!k) {
+    editKey();
+    res.style.display = 'block';
+    res.innerText = '⚠️ Спочатку вставте Gemini API Key у поле зверху!';
+    return;
+  }
+  var act = document.querySelectorAll('.chip.active');
+  var list = [];
+  for (var i = 0; i < act.length; i++) list.push(act[i].innerText);
+  if (!list.length) {
+    res.style.display = 'block';
+    res.innerText = '⚠️ Оберіть хоча б один продукт!';
+    return;
+  }
+  var btn = document.getElementById('btn');
+  btn.disabled = true;
+  btn.innerText = '⏳ Шеф думає...';
+  res.style.display = 'block';
+  res.innerText = 'Генерую 3 рецепти з продуктів: ' + list.join(', ') + '...';
+
+  fetch('https://googleapis.com' + encodeURIComponent(k), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: 'У мене є: ' + list.join(', ') + '. Напиши 3 прості та смачні страви з покроковим рецептом українською мовою.' }] }]
+    })
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(d) {
+    if (d.candidates && d.candidates[0] && d.candidates[0].content) {
+      res.innerText = d.candidates[0].content.parts[0].text;
+    } else if (d.error) {
+      res.innerText = '❌ Помилка Google API: ' + d.error.message;
+      editKey();
+    } else {
+      res.innerText = '❌ Відповідь сервера: ' + JSON.stringify(d);
+    }
+  })
+  .catch(function(e) {
+    res.innerText = '❌ Помилка з’єднання: ' + e.message;
+  })
+  .finally(function() {
+    btn.disabled = false;
+    btn.innerText = '✨ Придумати рецепти';
+  });
 }
 </script>
 </body>
