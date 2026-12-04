@@ -39,25 +39,37 @@ button{background:#2481cc;color:#fff;border:none;padding:10px 16px;border-radius
 <script>
 var WORKER_URL = "https://chef-api.oleg-kochmarsky.workers.dev/";
 
+// Додавання по кнопці Enter у полі вводу
+document.getElementById('custom').addEventListener('keypress', function(e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    addCustom();
+  }
+});
+
 function addCustom() {
   var inp = document.getElementById('custom');
-  if (!inp.value.trim()) return;
+  var val = inp.value.trim();
+  if (!val) return;
   var d = document.createElement('div');
   d.className = 'chip active';
-  d.innerText = inp.value.trim();
+  d.innerText = '🥗 ' + val;
   d.onclick = function() { this.classList.toggle('active'); };
   document.getElementById('chips').appendChild(d);
   inp.value = '';
 }
 
 function run() {
+  // Якщо користувач ввів продукт, але забув натиснути "+", додаємо його автоматично!
+  addCustom();
+
   var res = document.getElementById('res');
   var act = document.querySelectorAll('.chip.active');
   var list = [];
   for (var i = 0; i < act.length; i++) list.push(act[i].innerText);
   if (!list.length) {
     res.style.display = 'block';
-    res.innerText = '⚠️ Оберіть хоча б один продукт!';
+    res.innerText = '⚠️ Оберіть або впишіть хоча б один продукт!';
     return;
   }
   var btn = document.getElementById('btn');
