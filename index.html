@@ -22,7 +22,7 @@ button{background:#2481cc;color:#fff;border:none;padding:10px 16px;border-radius
 
 <div class="key-saved" id="savedBadge" onclick="editKey()">✅ API-ключ збережено (натисніть, щоб змінити)</div>
 <div class="row" id="keyRow">
-<input type="text" id="key" placeholder="Вставте Gemini API Key (AIzaSy...)">
+<input type="text" id="key" placeholder="Вставте Gemini API Key">
 <button onclick="saveKey()">OK</button>
 </div>
 
@@ -57,7 +57,7 @@ try {
 } catch(e) {}
 
 function saveKey() {
-  var val = document.getElementById('key').value.trim();
+  var val = document.getElementById('key').value.replace(/\s+/g, '');
   if (!val) { alert('Вставте ключ у поле!'); return; }
   try { localStorage.setItem('g_key', val); } catch(e) {}
   document.getElementById('keyRow').style.display = 'none';
@@ -82,8 +82,8 @@ function addCustom() {
 
 function run() {
   var res = document.getElementById('res');
-  var k = document.getElementById('key').value.trim();
-  if (!k) { try { k = localStorage.getItem('g_key') || ''; } catch(e) {} }
+  var k = document.getElementById('key').value.replace(/\s+/g, '');
+  if (!k) { try { k = (localStorage.getItem('g_key') || '').replace(/\s+/g, ''); } catch(e) {} }
   if (!k) {
     editKey();
     res.style.display = 'block';
@@ -104,9 +104,12 @@ function run() {
   res.style.display = 'block';
   res.innerText = 'Генерую 3 рецепти з продуктів: ' + list.join(', ') + '...';
 
-  fetch('https://googleapis.com' + encodeURIComponent(k), {
+  fetch('https://googleapis.com', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': k
+    },
     body: JSON.stringify({
       contents: [{ parts: [{ text: 'У мене є: ' + list.join(', ') + '. Напиши 3 прості та смачні страви з покроковим рецептом українською мовою.' }] }]
     })
